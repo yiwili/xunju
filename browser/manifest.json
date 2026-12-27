@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "寻居 · 授权页面导入",
+  "version": "1.0.0",
+  "description": "在你明确授权后，读取当前页面的可见房源，核对并导入本机寻居。",
+  "permissions": ["activeTab", "scripting", "clipboardWrite"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "action": {
+    "default_title": "将已授权房源导入寻居",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; connect-src http://127.0.0.1:17867"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "xunju-desktop-checks",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "go test -count=1 ./...",
+    "test:ui": "go build -trimpath -o dist/xunju.exe . && node checks/ui.mjs",
+    "test:import": "node checks/import.mjs",
+    "test:bridge": "node checks/bridge.mjs",
+    "package": "node checks/release.mjs",
+    "start": "go run . --open"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

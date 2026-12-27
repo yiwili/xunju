@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <title>寻居 · 个人找房工作台</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/mobile.css" />
+  </head>
+  <body>
+    <main id="lock" hidden>
+      <div class="gate">
+        <div class="gate-in">
+          <div class="brand"><img src="/mark.svg" width="41" height="41" alt="" />寻居</div>
+          <div class="gate-title">
+            <h1>打开找房工作台</h1>
+            <p>输入启动窗口里的 8 位控制码。</p>
+          </div>
+          <form id="login" autocomplete="off">
+            <label for="pin">本次控制码</label>
+            <input
+              autofocus
+              placeholder="输入 8 位控制码"
+              type="password"
+              id="pin"
+              name="pin"
+              minlength="8"
+              maxlength="8"
+              required
+              pattern="[0-9]{8}"
+              inputmode="numeric"
+              autocomplete="off"
+            />
+            <div id="login-message" role="alert"></div>
+            <button class="btn primary" type="submit">进入寻居</button>
+          </form>
+          <div class="local-line"><i></i>仅限本机访问</div>
+        </div>
+        <div class="gate-photo">
+          <div>从一间房，到一种生活。</div>
+          <small>室内示意摄影 · Pexels</small>
+        </div>
+      </div>
+    </main>
+    <div id="shell" hidden>
+      <header id="header"></header>
+      <main class="wrap" id="main" tabindex="-1"></main>
+      <div id="tray"></div>
+    </div>
+    <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+    <div role="status" aria-live="polite" id="toast" hidden></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
