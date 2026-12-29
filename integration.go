@@ -13,40 +13,40 @@ import (
 	"unicode/utf8"
 )
 
-func (h *Housing) botState() M {
+func (h *Housing) integrationState() M {
 	h.pairMu.Lock()
 	defer h.pairMu.Unlock()
-	link := h.DB.Get("peers", "shijia")
+	link := h.DB.Get("peers", "bot-hub")
 	return M{"paired": link != nil, "pairedAt": link["created"], "pairUntil": h.pairUntil, "clipUntil": h.clipUntil, "receipts": h.DB.All("receipts", 15)}
 }
-func (h *Housing) botAction(ctx context.Context, in M) (M, error) {
-	if in["type"] == "bot.notifyTest" {
+func (h *Housing) integrationAction(ctx context.Context, in M) (M, error) {
+	if in["type"] == "integration.notifyTest" {
 		if !B(in["confirmed"]) {
 			return nil, E(400, "发送测试消息需要确认目标会话")
 		}
 		return h.notify(ctx, ID(), "寻居通知测试", "本条用于确认你选择的房源提醒会话。", "")
 	}
-	if in["type"] == "bot.receipt" {
+	if in["type"] == "integration.receipt" {
 		return h.receipt(ctx, S(in["id"]))
 	}
 	h.pairMu.Lock()
 	defer h.pairMu.Unlock()
 	switch in["type"] {
-	case "bot.code":
+	case "integration.code":
 		code := Token("xjp")
 		h.pairCode = Hash(code)
 		h.pairUntil = Ms() + 300000
 		return M{"code": code, "expires": h.pairUntil}, nil
-	case "bot.revoke":
+	case "integration.revoke":
 		h.pairCode = ""
 		h.pairUntil = 0
-		h.DB.Del("peers", "shijia")
-	case "bot.clip":
+		h.DB.Del("peers", "bot-hub")
+	case "integration.clip":
 		code := Token("xjc")
 		h.clipCode = Hash(code)
 		h.clipUntil = Ms() + 3600000
 		return M{"code": code, "expires": h.clipUntil}, nil
-	case "bot.clipRevoke":
+	case "integration.clipRevoke":
 		h.clipCode = ""
 		h.clipUntil = 0
 	default:
@@ -80,16 +80,16 @@ func (h *Housing) peer(r *http.Request, in M) (M, error) {
 			return nil, E(403, "连接码过期或无效")
 		}
 		token := Token("xjq")
-		h.DB.Put("peers", "shijia", M{"digest": Hash(token), "created": Ms()})
+		h.DB.Put("peers", "bot-hub", M{"digest": Hash(token), "created": Ms()})
 		h.pairCode = ""
 		h.pairUntil = 0
 		return M{"token": token}, nil
 	}
-	if !Equal(Hash(authToken(r)), S(h.DB.Get("peers", "shijia")["digest"])) {
+	if !Equal(Hash(authToken(r)), S(h.DB.Get("peers", "bot-hub")["digest"])) {
 		return nil, E(403, "未授权")
 	}
 	if path == "/v1/bot/revoke" && r.Method == "POST" {
-		h.DB.Del("peers", "shijia")
+		h.DB.Del("peers", "bot-hub")
 		return M{"revoked": true}, nil
 	}
 	if path != "/v1/bot/query" || r.Method != "GET" {
@@ -214,7 +214,7 @@ func (h *Housing) relay(ctx context.Context, event M, id, expected string) (M, e
 	if err != nil {
 		return nil, err
 	}
-	if !B(cfg["enabled"]) || key == "" || expected != "" && expected != S(cfg["revision"]) {
+	if cfg["peer"] != "bot-hub" || cfg["url"] != h.hubURL || !B(cfg["enabled"]) || key == "" || expected != "" && expected != S(cfg["revision"]) {
 		return nil, E(409, "通知尚未启用或会话配置已变更")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
@@ -236,7 +236,7 @@ func (h *Housing) relay(ctx context.Context, event M, id, expected string) (M, e
 	}
 	req, err := http.NewRequestWithContext(ctx, method, uri, body)
 	if err != nil {
-		return nil, E(400, "拾价地址无效")
+		return nil, E(400, "机器人中心地址无效")
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
 	if method == "POST" {
@@ -244,19 +244,19 @@ func (h *Housing) relay(ctx context.Context, event M, id, expected string) (M, e
 	}
 	res, err := h.Client.Do(req)
 	if err != nil {
-		return nil, E(502, "未收到拾价回执，请检查本机服务或在拾价确认状态")
+		return nil, E(502, "未收到机器人中心回执，请检查本机服务或在机器人中心确认状态")
 	}
 	defer res.Body.Close()
 	if res.StatusCode != status {
 		if res.StatusCode >= 400 && res.StatusCode < 500 {
-			return nil, E(409, "拾价未受理，请检查授权、目标会话、静音和频率")
+			return nil, E(409, "机器人中心未受理，请检查授权、目标会话、静音和频率")
 		}
-		return nil, E(502, "拾价响应异常，请核对回执")
+		return nil, E(502, "机器人中心响应异常，请核对回执")
 	}
 	var raw M
 	b, e := io.ReadAll(io.LimitReader(res.Body, 8193))
 	if e != nil || len(b) > 8192 || json.Unmarshal(b, &raw) != nil || !receiptPattern.MatchString(S(raw["id"])) || id != "" && id != S(raw["id"]) {
-		return nil, E(502, "拾价回执不完整")
+		return nil, E(502, "机器人中心回执不完整")
 	}
 	switch S(raw["status"]) {
 	case "sent", "queued", "sending", "unknown", "cancelled", "expired":

@@ -60,7 +60,7 @@ func (h *Housing) watchAction(ctx context.Context, in M) (M, error) {
 			return nil, E(400, "联网刷新需要至少选择一个来源")
 		}
 		if B(in["notify"]) && (!B(h.Config("notify")["enabled"]) || !h.Secrets.Has("notify")) {
-			return nil, E(400, "请先在接入页启用拾价通知")
+			return nil, E(400, "请先在接入页启用机器人中心通知")
 		}
 		interval := Int(in["interval"])
 		if interval == 0 {

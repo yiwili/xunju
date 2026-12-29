@@ -1,13 +1,13 @@
 {
   "name": "xunju-desktop-checks",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "test": "go test -count=1 ./...",
     "test:ui": "go build -trimpath -o dist/xunju.exe . && node checks/ui.mjs",
     "test:import": "node checks/import.mjs",
-    "test:bridge": "node checks/bridge.mjs",
+    "test:bridge": "go test -count=1 ./... -run \"Test.*(Bridge|External|Integration|Watch|Pair|Relay)\"",
     "package": "node checks/release.mjs",
     "start": "go run . --open"
   },

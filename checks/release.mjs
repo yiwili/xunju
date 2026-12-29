@@ -49,7 +49,7 @@ const files = [
     .split(' ')
     .map((id) => 'web/photos/' + id + '.jpg'),
   ...'extract.js manifest.json popup.css popup.html popup.js'.split(' ').map((x) => 'browser/' + x),
-  ...'bridge go-release import-pages import release ui'.split(' ').map((x) => 'checks/' + x + '.mjs'),
+  ...'go-release import-pages import release ui'.split(' ').map((x) => 'checks/' + x + '.mjs'),
 ];
 const digest = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
 const opts = { windowsHide: true, timeout: 180000, stdio: 'inherit' };

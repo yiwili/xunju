@@ -35,7 +35,7 @@ import {
 } from './ui.js';
 import { mapPanel, mountMap, highlight, trip } from './location.js';
 import { listingCard, mountMedia, openDetail } from './rooms.js';
-import { watchPage, botPage, configPage } from './settings.js';
+import { watchPage, integrationPage, configPage } from './settings.js';
 import { publishPage } from './publish.js';
 import './discovery.js';
 
@@ -44,9 +44,9 @@ const nav = [
   ['saved', '收藏', 'heart'],
   ['watch', '订阅', 'bell'],
   ['post', '发布', 'post'],
-  ['bot', '机器人', 'chat'],
+  ['integration', '外部接入', 'chat'],
 ];
-const views = { watch: watchPage, bot: botPage, settings: configPage, post: publishPage };
+const views = { watch: watchPage, integration: integrationPage, settings: configPage, post: publishPage };
 const mobile = matchMedia('(max-width: 880px)');
 const initials = () => (mobile.matches ? 'list' : 'split');
 S.view = initials();

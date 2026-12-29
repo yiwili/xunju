@@ -25,7 +25,12 @@ func main() {
 	flag.IntVar(&port, "port", 17867, "仅使用本机 127.0.0.1")
 	flag.BoolVar(&open, "open", false, "打开工作台")
 	flag.StringVar(&dir, "data-dir", "", "SQLite 目录")
+	hubPort := flag.Int("hub-port", 17870, "机器人中心本机端口")
 	flag.Parse()
+	if *hubPort < 1 || *hubPort > 65535 {
+		fmt.Fprintln(os.Stderr, "机器人中心端口无效")
+		os.Exit(2)
+	}
 	if dir == "" {
 		dir = filepath.Join(".", "data")
 	}
@@ -35,7 +40,7 @@ func main() {
 		os.Exit(1)
 	}
 	defer listener.Close()
-	a, err := NewHousing(dir)
+	a, err := newHousing(dir, "http://127.0.0.1:"+strconv.Itoa(*hubPort))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "无法打开本机数据库，请检查目录权限。")
 		os.Exit(1)

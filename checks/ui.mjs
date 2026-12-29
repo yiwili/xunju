@@ -392,9 +392,9 @@ try {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const origin = 'http://127.0.0.1:' + server.address().port;
-    await nav('bot');
+    await nav('integration');
     await button('pair').waitFor();
-    await shot('bot');
+    await shot('integration');
     await click('pair');
     assert((await find('#token-value').inputValue()).startsWith('xjp_'));
     await click('close');
@@ -407,7 +407,7 @@ try {
     await click('close');
     await disappear();
     await click('revoke', 'clip');
-    await until(async () => !(await stats()).bots.clipUntil);
+    await until(async () => !(await stats()).integration.clipUntil);
     summary('配对与撤权');
     await find('a[href="#settings"]').first().click();
     for (const [k, url] of [
@@ -497,7 +497,7 @@ try {
     summary('草稿、预览、确认、一键提交、手工分流');
     for (const width of [1180, 880, 560, 390, 320]) {
       await page.setViewportSize({ width, height: 842 });
-      for (const tab of ['post', 'bot', 'watch', 'homes', 'saved']) {
+      for (const tab of ['post', 'integration', 'watch', 'homes', 'saved']) {
         await nav(tab);
         await page.waitForTimeout(95);
         await fit(tab + ' ' + width);

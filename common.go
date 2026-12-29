@@ -21,7 +21,7 @@ import (
 	"unicode/utf8"
 )
 
-const Version = "1.0.0"
+const Version = "1.1.0"
 
 type M = map[string]any
 type publicError struct {
@@ -238,7 +238,7 @@ func isLoopbackHost(s string) bool {
 	return s == "127.0.0.1" || s == "::1" || strings.EqualFold(s, "localhost")
 }
 
-var secretWords = regexp.MustCompile(`(?i)(?:sk-|(?:sj[cap]|xj\w?)_)[\w.-]{8,}|Bearer\s+\S+`)
+var secretWords = regexp.MustCompile(`(?i)(?:sk-|(?:sj[capxm]|bha|xj\w?)_)[\w.-]{8,}|Bearer\s+\S+`)
 var phoneNumbers = regexp.MustCompile(`(?:\+?86[ -]?)?1[3-9](?:[ -]?\d){9}`)
 var emailAddresses = regexp.MustCompile(`(?i)[\w.+-]+@[\w.-]+\.[a-z]{2,}`)
 

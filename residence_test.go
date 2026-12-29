@@ -299,7 +299,7 @@ func TestHousingAuthScopesAndMedia(t *testing.T) {
 		}
 		return data
 	}
-	clip := S(handle("bot.clip")["code"])
+	clip := S(handle("integration.clip")["code"])
 	sample := `{"items":[{"title":"演示甲","rent":4580,"notes":"manual","favorite":true,"media":[{"kind":"image","url":"local:fake"}]}]}`
 	code, out, _ := houseHTTP(serve, "POST", "/api/clip", clip, sample, map[string]string{"Origin": ext})
 	if code != 200 || Int(out["added"]) != 1 || out["items"] != nil {
@@ -312,11 +312,11 @@ func TestHousingAuthScopesAndMedia(t *testing.T) {
 	if B(m["favorite"]) || S(m["notes"]) != "" || len(Maps(m["media"])) > 0 {
 		t.Fatal("mutable fields")
 	}
-	handle("bot.clipRevoke")
+	handle("integration.clipRevoke")
 	if c, _, _ := houseHTTP(serve, "POST", "/api/clip", clip, sample, nil); c != 403 {
 		t.Fatal("clip not revoked")
 	}
-	pair := S(handle("bot.code")["code"])
+	pair := S(handle("integration.code")["code"])
 	use := func() (int, M) {
 		c, r, _ := houseHTTP(serve, "POST", "/v1/bot/pair", "", `{"code":"`+pair+`"}`, nil)
 		return c, r
@@ -339,7 +339,7 @@ func TestHousingAuthScopesAndMedia(t *testing.T) {
 	if c, _, _ := houseHTTP(serve, "GET", "/v1/bot/query?tool=post.send", query, "", nil); c != 404 {
 		t.Fatal("unexpected command")
 	}
-	handle("bot.revoke")
+	handle("integration.revoke")
 	if c, _, _ := houseHTTP(serve, "GET", "/v1/bot/query?tool=house_search", query, "", nil); c != 403 {
 		t.Fatal("revoked")
 	}
@@ -428,7 +428,8 @@ func TestHouseWatchReceiptAndRestart(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer h.Close()
-	h.DB.Put("config", "notify", M{"enabled": true, "url": svc.URL, "revision": "1"})
+	h.hubURL = svc.URL
+	h.DB.Put("config", "notify", M{"peer": "bot-hub", "enabled": true, "url": svc.URL, "revision": "1"})
 	_ = h.Secrets.Put("notify", "local-test", false)
 	_, _ = h.SaveListing(residence(1))
 	w, e := h.watchAction(t.Context(), M{"type": "watch.save", "name": "条件", "filters": M{"city": "杭州"}, "notify": true, "active": false})

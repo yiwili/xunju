@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
-import { mkdtemp, rmdir, unlink } from 'node:fs/promises'
+import { mkdtemp, rmdir, unlink, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,7 +13,7 @@ import { chromium } from 'playwright-core'
 import { testSourcePages } from './import-pages.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const endpoint = 'http://127.0.0.1:17867'
+let endpoint, extension
 const fixtureURL = 'https://hz.zu.ke.com/fixture/'
 const browsers = process.env.XUNJU_BROWSER ? [process.env.XUNJU_BROWSER] : [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -37,15 +37,23 @@ async function withService(run) {
   let child
   try {
     execFileSync('go', ['build', '-o', exe, '.'], { cwd: root, windowsHide: true })
-    child = spawn(exe, ['--data-dir=:memory:', '--port=17867'], { cwd: dir, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    child = spawn(exe, ['--data-dir=:memory:', '--port=0'], { cwd: dir, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     let output = ''
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', text => { output += text })
     const pin = await until(() => {
-      if (child.exitCode !== null) throw new Error('Cannot start a new in-memory app. Port 17867 must be free.')
+      if (child.exitCode !== null) throw new Error('Cannot start a new in-memory app. ')
       return output.match(/控制码\s+(\d{8})/)?.[1]
     }, 'App startup timed out')
+    endpoint = output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
+    assert.ok(endpoint)
     output = ''
+    extension = path.join(dir, 'test-extension')
+    await mkdir(extension)
+    for (const name of ['manifest.json','popup.js','popup.html','popup.css','extract.js']) {
+      const content = await readFile(path.join(root, 'browser', name),'utf8')
+      await writeFile(path.join(extension,name),content.replaceAll('http://127.0.0.1:17867',endpoint))
+    }
     async function post(route, data, auth) {
       if (child.exitCode !== null) throw new Error('Test service exited')
       const headers = { 'Content-Type': 'application/json' }
@@ -64,6 +72,7 @@ async function withService(run) {
       await done
     }
     if (existsSync(exe)) await unlink(exe)
+    if(extension && path.dirname(extension)===dir && path.basename(extension)==='test-extension') await rm(extension,{recursive:true,force:true})
     await rmdir(dir)
   }
 }
@@ -133,7 +142,7 @@ async function checkBrowser(executablePath, action) {
   try {
     const browser = context.browser()
     const cdp = await browser.newBrowserCDPSession()
-    const { id } = await cdp.send('Extensions.loadUnpacked', { path: path.join(root, 'browser') })
+    const { id } = await cdp.send('Extensions.loadUnpacked', { path: extension })
     const page = context.pages()[0]
     await context.route('**/*', async route => {
       const u = route.request().url()
@@ -200,8 +209,8 @@ async function checkBrowser(executablePath, action) {
     await first.click('article .media input')
     await first.click('#send')
     await first.wait('document.querySelector("#status").textContent.includes("请先粘贴")')
-    const old = await action('bot.clip')
-    await action('bot.clipRevoke')
+    const old = await action('integration.clip')
+    await action('integration.clipRevoke')
     await first.type('#token', old.code)
     await first.click('#copy')
     const copy = await first.evaluate('fixtureCopy')
@@ -214,7 +223,7 @@ async function checkBrowser(executablePath, action) {
     await first.click('#send')
     await first.wait('document.querySelector("#status").textContent.includes("已撤销")')
     assert.equal(await first.evaluate('document.querySelector("#token").value'), '')
-    const { code } = await action('bot.clip')
+    const { code } = await action('integration.clip')
     await first.type('#token', code)
     await first.click('#send')
     await first.wait('document.querySelector("#status").textContent.includes("已导入 1 条")')
@@ -222,7 +231,7 @@ async function checkBrowser(executablePath, action) {
     assert.equal(saved.items.length, 1)
     assert.equal(saved.items[0].rent, 3100)
     assert.equal(saved.items[0].media[0].kind, 'video')
-    await action('bot.clipRevoke')
+    await action('integration.clipRevoke')
     await first.close()
     const single = await open('single')
     await single.click('#copy')

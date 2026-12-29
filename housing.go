@@ -10,6 +10,7 @@ import (
 )
 
 type Housing struct {
+	hubURL                                                       string
 	DB                                                           *Store
 	Secrets                                                      *Vault
 	Client                                                       *http.Client
@@ -28,6 +29,9 @@ type Housing struct {
 }
 
 func NewHousing(dir string) (*Housing, error) {
+	return newHousing(dir, S(defaults["notify"]["url"]))
+}
+func newHousing(dir, hubURL string) (*Housing, error) {
 	db, err := NewStore(dir)
 	if err != nil {
 		return nil, err
@@ -37,7 +41,7 @@ func NewHousing(dir string) (*Housing, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	h := &Housing{DB: db, Secrets: NewVault(db), Dir: dir, Ctx: ctx, cancel: cancel, auth: newConsoleAuth(), routes: map[string]M{},
+	h := &Housing{hubURL: hubURL, DB: db, Secrets: NewVault(db), Dir: dir, Ctx: ctx, cancel: cancel, auth: newConsoleAuth(), routes: map[string]M{},
 		Client: &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	for _, r := range db.All("routes", 2000) {
 		if I64(r["expires"]) > Ms() {
@@ -58,6 +62,9 @@ func (h *Housing) credential(name string) (M, string, error) {
 	h.configMu.Lock()
 	defer h.configMu.Unlock()
 	c := h.Config(name)
+	if name == "notify" && B(c["legacy"]) {
+		return c, "", E(409, "通知地址已变更，请重新配置")
+	}
 	key, err := h.Secrets.Get(name)
 	return c, key, err
 }
@@ -78,16 +85,23 @@ var defaults = map[string]M{
 	"search": {"enabled": false, "url": "https://api.tavily.com/search"},
 	"feed":   {"enabled": false, "url": "", "label": "授权房源数据"},
 	"route":  {"url": "", "enabled": false},
-	"notify": {"url": "http://127.0.0.1:17866", "enabled": false},
+	"notify": {"url": "http://127.0.0.1:17870", "enabled": false},
 }
 
 func (h *Housing) Config(name string) M {
 	c := Clone(defaults[name])
+	if name == "notify" {
+		c["url"] = h.hubURL
+	}
 	if c == nil {
 		c = M{}
 	}
-	for k, v := range h.DB.Get("config", name) {
+	saved := h.DB.Get("config", name)
+	for k, v := range saved {
 		c[k] = v
+	}
+	if name == "notify" && saved != nil && (c["url"] != h.hubURL || c["peer"] != "bot-hub") {
+		c["enabled"], c["legacy"] = false, true
 	}
 	return c
 }
@@ -97,6 +111,9 @@ func (h *Housing) configs() M {
 		c := h.Config(name)
 		c["remember"] = h.Secrets.Saved(name)
 		c["hasKey"] = h.Secrets.Has(name)
+		if name == "notify" && B(c["legacy"]) {
+			c["url"], c["hasKey"], c["remember"] = h.hubURL, false, false
+		}
 		out[name] = c
 	}
 	return out
@@ -110,6 +127,9 @@ func (h *Housing) configure(in M) (M, error) {
 	}
 	old := h.Config(name)
 	cfg := Clone(defaults[name])
+	if name == "notify" {
+		cfg["url"], cfg["peer"] = h.hubURL, "bot-hub"
+	}
 	if B(in["clear"]) {
 		if err := h.Secrets.Put(name, "", false); err != nil {
 			return nil, err
@@ -138,7 +158,7 @@ func (h *Housing) configure(in M) (M, error) {
 		if err := CheckSecret(key); err != nil {
 			return nil, err
 		}
-	} else if old["url"] == endpoint && !B(in["forget"]) {
+	} else if old["url"] == endpoint && !B(old["legacy"]) && !B(in["forget"]) {
 		key, err = h.Secrets.Get(name)
 		if err != nil {
 			return nil, err
@@ -158,7 +178,7 @@ func (h *Housing) configure(in M) (M, error) {
 		return nil, E(400, "请在本机填写该服务的密钥")
 	}
 	if name == "notify" && (!strings.HasPrefix(key, "sjp_") || len(key) < 35) {
-		return nil, E(400, "请在拾价的接口中心生成专用通知令牌")
+		return nil, E(400, "请在机器人中心的接口中心生成专用通知令牌")
 	}
 	if name == "feed" {
 		label, err := Field(in["label"], "来源名称", 32)
@@ -184,7 +204,7 @@ func (h *Housing) counts() M {
 }
 func (h *Housing) State() M {
 	return M{"revision": h.DB.Revision(), "version": Version, "counts": h.counts(), "configs": h.configs(), "sources": SourceCatalog(), "destinations": h.DB.All("destinations"),
-		"trip": h.tripSettings(false), "demoTrip": h.tripSettings(true), "bots": h.botState(), "publication": h.PublicationState(), "watches": h.DB.All("watches"),
+		"trip": h.tripSettings(false), "demoTrip": h.tripSettings(true), "integration": h.integrationState(), "publication": h.PublicationState(), "watches": h.DB.All("watches"),
 		"remember": canRemember, "recent": h.DB.All("logs", 10), "now": Ms()}
 }
 func (h *Housing) Action(ctx context.Context, in M) (any, error) {
@@ -204,8 +224,8 @@ func (h *Housing) Action(ctx context.Context, in M) (any, error) {
 		return h.Assist(ctx, in)
 	case strings.HasPrefix(cmd, "post."):
 		return h.Publication(ctx, in)
-	case strings.HasPrefix(cmd, "bot."):
-		return h.botAction(ctx, in)
+	case strings.HasPrefix(cmd, "integration."):
+		return h.integrationAction(ctx, in)
 	case strings.HasPrefix(cmd, "watch."):
 		return h.watchAction(ctx, in)
 	}
