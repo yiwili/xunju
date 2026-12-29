@@ -3,13 +3,17 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function buildWindows(root, entry, out, licenses) {
+  return buildGo(root, entry, out, licenses, 'windows', 'amd64');
+}
+
+export function buildGo(root, entry, out, licenses, os, arch) {
   const go = (...args) =>
     execFileSync('go', args, {
       cwd: root,
       encoding: 'utf8',
       windowsHide: true,
       timeout: 360000,
-      env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
+      env: { ...process.env, GOOS: os, GOARCH: arch, CGO_ENABLED: '0' },
     }).trim();
   const standard = go('env', 'GOROOT');
   const modules = new Set(

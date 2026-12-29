@@ -48,7 +48,7 @@ function setting(name) {
 }
 export function configPage() {
   return (
-    heading('服务设置', '配置仅在本机生效。密钥默认随应用退出失效，可选择由 Windows 当前用户加密保存。') +
+    heading('服务设置', '配置仅在本机生效。密钥默认随应用退出失效，可选择由当前系统用户加密保存。') +
     `<div class="service-grid">${Object.keys(names).map(setting).join('')}</div>` +
     section(
       '关于寻居',

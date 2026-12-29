@@ -56,6 +56,8 @@ func main() {
 	fmt.Printf("  寻居 v%s\n  本机地址  %s\n  控制码  %s\n  仅在本机打开，请勿转发控制码。按 Ctrl+C 退出。\n", Version, url, a.auth.pin)
 	if open && runtime.GOOS == "windows" {
 		_ = exec.Command("explorer.exe", url).Start()
+	} else if open && runtime.GOOS == "linux" && (os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != "") {
+		go func() { _ = exec.Command("xdg-open", url).Run() }()
 	}
 	select {
 	case <-ctx.Done():

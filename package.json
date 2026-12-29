@@ -9,9 +9,11 @@
     "test:import": "node checks/import.mjs",
     "test:bridge": "go test -count=1 ./... -run \"Test.*(Bridge|External|Integration|Watch|Pair|Relay)\"",
     "package": "node checks/release.mjs",
-    "start": "go run . --open"
+    "start": "go run . --open",
+    "package:linux": "node checks/package-linux.mjs"
   },
   "devDependencies": {
-    "playwright-core": "1.66.1"
+    "playwright-core": "1.66.1",
+    "tar": "8.2.3"
   }
 }

@@ -220,7 +220,7 @@ export function aiNote(out) {
 }
 export const remember = (enabled = false) =>
   S.state.remember
-    ? check('remember', '使用当前 Windows 用户加密保存凭据', enabled)
+    ? check('remember', '使用当前系统用户加密保存凭据', enabled)
     : note('凭据仅保留到服务关闭。');
 export const localOnly = () => check('localOnly', '仅使用本机规则，不调用已配置的模型', false);
 export function dispatch() {

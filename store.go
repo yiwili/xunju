@@ -176,7 +176,7 @@ func (v *Vault) Get(k string) (string, error) {
 	}
 	value, err := protectLocal(s, false)
 	if err != nil {
-		return "", E(400, "请用原 Windows 用户解锁凭据，或重新填写")
+		return "", E(400, "请在原用户环境中解锁凭据，或重新填写")
 	}
 	v.transient[k] = value
 	return value, nil
